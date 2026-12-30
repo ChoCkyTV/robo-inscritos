@@ -1,7 +1,12 @@
 // Lê os inscritos do canal no YouTube e coloca o número no nome da sala do Discord.
 const CANAL = "@xinagg";
 const SERVIDOR = "BDG";
-const PREFIXO = "xina-maluco-";
+// Letras especiais: o Discord só deixa letra maiúscula e número "bonito" em sala de texto desse jeito.
+const NUMEROS = [..."𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵"];
+const montarNome = (total) =>
+  `🔴┃𝗫𝗶𝗻𝗮・${[...String(total)].map((d) => NUMEROS[d]).join("")}・𝗶𝗻𝘀𝗰𝗿𝗶𝘁𝗼𝘀`;
+// Reconhece a sala pelo nome bonito ou pelos nomes simples usados antes.
+const EH_A_SALA = /𝗫𝗶𝗻𝗮.*𝗶𝗻𝘀𝗰𝗿𝗶𝘁𝗼𝘀$|^(inscritos|xina-maluco)-\d+$/u;
 const TOKEN = process.env.DISCORD_TOKEN;
 
 async function lerInscritos() {
@@ -33,10 +38,10 @@ if (!TOKEN) {
   const servidores = (await discord("/users/@me/guilds")).filter((s) => s.name.trim() === SERVIDOR);
   if (servidores.length !== 1) throw new Error(`Achei ${servidores.length} servidores chamados ${SERVIDOR}`);
   const salas = (await discord(`/guilds/${servidores[0].id}/channels`)).filter(
-    (c) => c.type === 0 && /^(inscritos|xina-maluco)-\d+$/.test(c.name),
+    (c) => c.type === 0 && EH_A_SALA.test(c.name),
   );
-  if (salas.length !== 1) throw new Error(`Achei ${salas.length} salas ${PREFIXO}número; precisa ser só uma`);
-  const nome = PREFIXO + total;
+  if (salas.length !== 1) throw new Error(`Achei ${salas.length} salas de inscritos; precisa ser só uma`);
+  const nome = montarNome(total);
   if (salas[0].name === nome) console.log("O número já está certo.");
   else {
     await discord(`/channels/${salas[0].id}`, { method: "PATCH", body: JSON.stringify({ name: nome }) });
