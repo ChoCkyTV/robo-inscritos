@@ -8,7 +8,7 @@ permissions:
 concurrency: atualizar-inscritos
 jobs:
   atualizar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
