@@ -1,0 +1,45 @@
+// Lê os inscritos do canal no YouTube e coloca o número no nome da sala do Discord.
+const CANAL = "@xinagg";
+const SERVIDOR = "BDG";
+const PREFIXO = "inscritos-";
+const TOKEN = process.env.DISCORD_TOKEN;
+
+async function lerInscritos() {
+  const r = await fetch(`https://www.youtube.com/${CANAL}`, {
+    headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en", Cookie: "SOCS=CAI" },
+  });
+  if (!r.ok) throw new Error(`YouTube respondeu ${r.status}`);
+  const m = (await r.text()).match(/"accessibilityLabel":"([\d.,]+)([KMB]?) subscribers?\b/);
+  if (!m) throw new Error("Não achei o número de inscritos na página do YouTube");
+  const vezes = { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]];
+  return Math.round(Number(m[1].replace(/,/g, "")) * vezes);
+}
+
+async function discord(caminho, opcoes = {}) {
+  const r = await fetch(`https://discord.com/api/v10${caminho}`, {
+    ...opcoes,
+    headers: { Authorization: `Bot ${TOKEN}`, "Content-Type": "application/json" },
+  });
+  if (!r.ok) throw new Error(`Discord respondeu ${r.status}: ${await r.text()}`);
+  return r.json();
+}
+
+const total = await lerInscritos();
+console.log(`Inscritos agora: ${total}`);
+
+if (!TOKEN) {
+  console.log("Sem DISCORD_TOKEN: só testei a leitura, a sala não foi alterada.");
+} else {
+  const servidores = (await discord("/users/@me/guilds")).filter((s) => s.name.trim() === SERVIDOR);
+  if (servidores.length !== 1) throw new Error(`Achei ${servidores.length} servidores chamados ${SERVIDOR}`);
+  const salas = (await discord(`/guilds/${servidores[0].id}/channels`)).filter(
+    (c) => c.type === 0 && /^inscritos-\d+$/.test(c.name),
+  );
+  if (salas.length !== 1) throw new Error(`Achei ${salas.length} salas ${PREFIXO}número; precisa ser só uma`);
+  const nome = PREFIXO + total;
+  if (salas[0].name === nome) console.log("O número já está certo.");
+  else {
+    await discord(`/channels/${salas[0].id}`, { method: "PATCH", body: JSON.stringify({ name: nome }) });
+    console.log(`Sala atualizada: ${salas[0].name} -> ${nome}`);
+  }
+}
