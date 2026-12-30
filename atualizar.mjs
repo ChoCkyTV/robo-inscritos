@@ -1,7 +1,7 @@
 // Lê os inscritos do canal no YouTube e coloca o número no nome da sala do Discord.
 const CANAL = "@xinagg";
 const SERVIDOR = "BDG";
-const PREFIXO = "inscritos-";
+const PREFIXO = "xina-maluco-";
 const TOKEN = process.env.DISCORD_TOKEN;
 
 async function lerInscritos() {
@@ -33,7 +33,7 @@ if (!TOKEN) {
   const servidores = (await discord("/users/@me/guilds")).filter((s) => s.name.trim() === SERVIDOR);
   if (servidores.length !== 1) throw new Error(`Achei ${servidores.length} servidores chamados ${SERVIDOR}`);
   const salas = (await discord(`/guilds/${servidores[0].id}/channels`)).filter(
-    (c) => c.type === 0 && /^inscritos-\d+$/.test(c.name),
+    (c) => c.type === 0 && /^(inscritos|xina-maluco)-\d+$/.test(c.name),
   );
   if (salas.length !== 1) throw new Error(`Achei ${salas.length} salas ${PREFIXO}número; precisa ser só uma`);
   const nome = PREFIXO + total;
