@@ -9,15 +9,22 @@ const montarNome = (total) =>
 const EH_A_SALA = /𝗫𝗶𝗻𝗮.*𝗶𝗻𝘀𝗰𝗿𝗶𝘁𝗼𝘀$|^(inscritos|xina-maluco)-\d+$/u;
 const TOKEN = process.env.DISCORD_TOKEN;
 
+// Aceita "993 subscribers", "1K subscribers", "1.01K subscribers" e "1 thousand subscribers".
+export function lerNumero(pagina) {
+  const m =
+    pagina.match(/"subscriberCountText":"([\d.,]+) ?([KMB]?) subscribers?"/) ??
+    pagina.match(/"accessibilityLabel":"([\d.,]+) ?(K|M|B|thousand|million|billion)? subscribers?\b/);
+  if (!m) throw new Error("Não achei o número de inscritos na página do YouTube");
+  const vezes = { K: 1e3, T: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? "").charAt(0).toUpperCase()] ?? 1;
+  return Math.round(Number(m[1].replace(/,/g, "")) * vezes);
+}
+
 async function lerInscritos() {
-  const r = await fetch(`https://www.youtube.com/${CANAL}`, {
+  const r = await fetch(`https://www.youtube.com/${CANAL}/about`, {
     headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en", Cookie: "SOCS=CAI" },
   });
   if (!r.ok) throw new Error(`YouTube respondeu ${r.status}`);
-  const m = (await r.text()).match(/"accessibilityLabel":"([\d.,]+)([KMB]?) subscribers?\b/);
-  if (!m) throw new Error("Não achei o número de inscritos na página do YouTube");
-  const vezes = { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]];
-  return Math.round(Number(m[1].replace(/,/g, "")) * vezes);
+  return lerNumero(await r.text());
 }
 
 async function discord(caminho, opcoes = {}) {
