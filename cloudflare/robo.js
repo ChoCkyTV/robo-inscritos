@@ -1,5 +1,5 @@
 // Versão do robô para o Cloudflare: roda no horário marcado e põe os inscritos no nome da sala.
-const PAGINA = "https://www.youtube.com/@xinagg";
+const CANAL = "UC-D5TqiWuSSzKV_9pRIO-eA"; // @xinagg
 const SALA = "1587962106165207183";
 const NUMEROS = [..."𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵"];
 const montarNome = (total) =>
@@ -15,26 +15,20 @@ export function lerNumero(texto) {
   return Math.round(Number(m[1].replace(/,/g, "")) * vezes);
 }
 
-// Lê a página aos pedaços e para assim que acha o número, para gastar pouco processamento.
+// Pede só o cabeçalho do canal (uns 8 KB em vez de 900 KB), para caber no plano grátis.
 async function lerInscritos() {
-  const r = await fetch(PAGINA, {
-    headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en", Cookie: "SOCS=CAI" },
+  const r = await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false&fields=header", {
+    method: "POST",
+    headers: { "User-Agent": "Mozilla/5.0", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      context: { client: { clientName: "WEB", clientVersion: "2.20261201.01.00", hl: "en", gl: "US" } },
+      browseId: CANAL,
+    }),
   });
   if (!r.ok) throw new Error(`YouTube respondeu ${r.status}`);
-  const leitor = r.body.getReader();
-  const decodificador = new TextDecoder();
-  let sobra = "";
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) throw new Error("Não achei o número de inscritos na página do YouTube");
-    const texto = sobra + decodificador.decode(value, { stream: true });
-    const total = lerNumero(texto);
-    if (total !== null) {
-      await leitor.cancel();
-      return total;
-    }
-    sobra = texto.slice(-100);
-  }
+  const total = lerNumero(await r.text());
+  if (total === null) throw new Error("Não achei o número de inscritos na resposta do YouTube");
+  return total;
 }
 
 async function discord(token, opcoes = {}) {
